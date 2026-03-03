@@ -18,11 +18,10 @@ jobs:
 
     env:
       ARCH: arm64
-      LLVM: 1
-      LLVM_IAS: 1
       CROSS_COMPILE: aarch64-linux-gnu-
       CROSS_COMPILE_COMPAT: arm-linux-gnueabi-
       OUT_DIR: ${{ github.workspace }}/out
+      CLANG_VERSION: "17"
 
     steps:
       - name: Checkout kernel source
@@ -35,14 +34,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ca-certificates flex git \
-            libelf-dev libssl-dev lld llvm python3 \
+            libelf-dev libssl-dev python3 \
             binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu \
             binutils-arm-linux-gnueabi gcc-arm-linux-gnueabi \
             zip unzip
 
       - name: Install Clang toolchain
         run: |
-          CLANG_VERSION="17"
           wget -q "https://apt.llvm.org/llvm.sh" -O /tmp/llvm.sh
           chmod +x /tmp/llvm.sh
           sudo bash /tmp/llvm.sh ${CLANG_VERSION}
@@ -51,23 +49,37 @@ jobs:
             llvm-${CLANG_VERSION} \
             lld-${CLANG_VERSION} \
             llvm-${CLANG_VERSION}-dev
-          sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-${CLANG_VERSION} 100
-          sudo update-alternatives --install /usr/bin/ld.lld ld.lld /usr/bin/ld.lld-${CLANG_VERSION} 100
-          sudo update-alternatives --install /usr/bin/llvm-ar llvm-ar /usr/bin/llvm-ar-${CLANG_VERSION} 100
-          sudo update-alternatives --install /usr/bin/llvm-nm llvm-nm /usr/bin/llvm-nm-${CLANG_VERSION} 100
+          sudo update-alternatives --install /usr/bin/clang   clang        /usr/bin/clang-${CLANG_VERSION}        100
+          sudo update-alternatives --install /usr/bin/ld.lld  ld.lld       /usr/bin/ld.lld-${CLANG_VERSION}       100
+          sudo update-alternatives --install /usr/bin/llvm-ar llvm-ar      /usr/bin/llvm-ar-${CLANG_VERSION}      100
+          sudo update-alternatives --install /usr/bin/llvm-nm llvm-nm      /usr/bin/llvm-nm-${CLANG_VERSION}      100
           sudo update-alternatives --install /usr/bin/llvm-objcopy llvm-objcopy /usr/bin/llvm-objcopy-${CLANG_VERSION} 100
           sudo update-alternatives --install /usr/bin/llvm-objdump llvm-objdump /usr/bin/llvm-objdump-${CLANG_VERSION} 100
-          sudo update-alternatives --install /usr/bin/llvm-strip llvm-strip /usr/bin/llvm-strip-${CLANG_VERSION} 100
+          sudo update-alternatives --install /usr/bin/llvm-strip llvm-strip /usr/bin/llvm-strip-${CLANG_VERSION}  100
+          echo "Clang version:"
           clang --version
 
       - name: Generate defconfig
         run: |
           mkdir -p "$OUT_DIR"
-          make -C "${{ github.workspace }}" O="$OUT_DIR" marble_defconfig
+          make -C "${{ github.workspace }}" O="$OUT_DIR" \
+            ARCH="${ARCH}" \
+            CROSS_COMPILE="${CROSS_COMPILE}" \
+            CROSS_COMPILE_COMPAT="${CROSS_COMPILE_COMPAT}" \
+            CC=clang \
+            LLVM=1 \
+            LLVM_IAS=1 \
+            marble_defconfig
 
       - name: Build kernel
         run: |
           make -C "${{ github.workspace }}" O="$OUT_DIR" \
+            ARCH="${ARCH}" \
+            CROSS_COMPILE="${CROSS_COMPILE}" \
+            CROSS_COMPILE_COMPAT="${CROSS_COMPILE_COMPAT}" \
+            CC=clang \
+            LLVM=1 \
+            LLVM_IAS=1 \
             -j$(nproc --all) \
             Image modules
 
